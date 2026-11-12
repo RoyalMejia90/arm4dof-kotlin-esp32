@@ -1,0 +1,13 @@
+# PlatformIO Arduino - calibration tests only
+firmware/arm4dof-esp32/
+
+# ESP-IDF build artifacts
+firmware/arm4dof-esp32-idf/build/
+
+# VS Code ESP-IDF local config (auto-generated per machine)
+firmware/arm4dof-esp32-idf/.vscode/
+firmware/arm4dof-esp32-idf/.devcontainer/
+
+# ESP-IDF generated files
+firmware/arm4dof-esp32-idf/sdkconfig
+firmware/arm4dof-esp32-idf/.clangd

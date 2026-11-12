@@ -101,3 +101,49 @@ arm4dof-flutter-esp32/
 Yachay Tech University — Urcuquí, Ecuador
 Biomechanics Course — Group Project
 Team members: *(to be added)*
+
+
+
+## Sensor — MPU6050
+> Added: 2026-11-12 — Hardware requirement update
+
+- IMU 6-axis (accelerometer + gyroscope)
+- Mounted on the gripper (end effector)
+- Communication: I2C
+- Purpose: closed-loop position verification
+- The ESP32 sends a movement command to the servos and reads
+  the MPU6050 to confirm the gripper reached the target position
+- PID controller adjusts if there is angular error
+- Real position is sent back to Flutter app via BLE
+- GPIO pins for I2C (SDA/SCL) to be defined during hardware assembly
+
+## Control architecture
+> Added: 2026-11-12
+
+Open loop (calibration phase):
+ESP32 → PWM → servos
+
+Closed loop (final firmware — Phase 2d):
+Flutter → BLE → ESP32 → PWM → servos
+                    ↑
+              PID correction
+                    ↑
+            MPU6050 (I2C) ← gripper real position
+                    ↓
+            BLE → Flutter (position feedback)
+
+> Note: MPU6050 and closed-loop control planned for Phase 2d.
+> Calibration sketches (Phase 2a-2c) use open-loop only.
+
+## Firmware framework
+> Updated: 2026-11-12 — Migrated from Arduino framework to ESP-IDF
+
+- Framework: ESP-IDF v6.1 (Espressif IoT Development Framework)
+- IDE: VS Code + ESP-IDF extension
+- Replaces: PlatformIO + Arduino framework (used only for initial
+  servo calibration tests — not part of the final codebase)
+- Language: C (ESP-IDF native)
+- RTOS: FreeRTOS (built into ESP-IDF)
+- PWM driver: MCPWM (ESP32 native motor control PWM)
+- BLE stack: NimBLE or Bluedroid (to be defined in Phase 2d)
+

@@ -10,6 +10,9 @@
 #define SERVO_TIMEBASE_RESOLUTION_HZ    1000000
 #define SERVO_TIMEBASE_PERIOD           20000
 
+#define GRIPPER_OPEN_DEG                55
+#define GRIPPER_CLOSED_DEG              100
+
 static mcpwm_cmpr_handle_t comparator = NULL;
 
 static uint32_t angle_to_pulse(int angle) {
@@ -63,14 +66,16 @@ void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(500));
 
     for (int i = 0; i < 3; i++) {
-        move_smooth(55, 100, 8);
-        vTaskDelay(pdMS_TO_TICKS(300));
-        move_smooth(100, 55, 8);
-        vTaskDelay(pdMS_TO_TICKS(300));
+        move_smooth(GRIPPER_CLOSED_DEG, GRIPPER_OPEN_DEG, 20);
+        vTaskDelay(pdMS_TO_TICKS(800));
+        move_smooth(GRIPPER_OPEN_DEG, GRIPPER_CLOSED_DEG, 20);
+        vTaskDelay(pdMS_TO_TICKS(800));
     }
 
-    move_smooth(55, 100, 8);
-    printf("GRIPPER at 100deg (open) - lock the horn now.\n");
+    move_smooth(GRIPPER_CLOSED_DEG, GRIPPER_OPEN_DEG, 20);
+    vTaskDelay(pdMS_TO_TICKS(800));
+    move_smooth(GRIPPER_OPEN_DEG, GRIPPER_CLOSED_DEG, 20);
+    printf("GRIPPER at 100deg (closed) - lock the horn now.\n");
 
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(1000));

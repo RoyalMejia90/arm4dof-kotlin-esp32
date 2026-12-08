@@ -1,53 +1,102 @@
-| Supported Targets | ESP32 | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-H21 | ESP32-H4 | ESP32-P4 | ESP32-S2 | ESP32-S3 | ESP32-S31 | Linux |
-| ----------------- | ----- | -------- | -------- | -------- | -------- | --------- | -------- | --------- | -------- | -------- | -------- | -------- | --------- | ----- |
+# arm4dof-flutter-esp32
 
-# Hello World Example
+4-DOF robotic arm controlled via ESP32, Flutter app and Python visualizer.
+Biomechanics course project — Yachay Tech University, Ecuador.
 
-Starts a FreeRTOS task to print "Hello World".
+---
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+## About
 
-## How to use example
+This project is an improvement of an existing Arduino-based robotic arm. It migrates the control to an **ESP32**, adds wireless Bluetooth control through a **Flutter mobile app**, and includes a **Python 3D visualizer** that shows the arm movement in real time alongside the physical arm.
 
-Follow detailed instructions provided specifically for this example.
+---
 
-Select the instructions depending on Espressif chip installed on your development board:
+## Hardware
 
-- [ESP32 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/stable/get-started/index.html)
-- [ESP32-S2 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s2/get-started/index.html)
+- Acrylic structure based on SolidWorks design
+- 4× MG90S servo motors — one per degree of freedom (base, shoulder, elbow, gripper)
+- ESP32-WROOM-32 (38 pins) as main microcontroller
+- USB chip: CH340
 
+| Servo | GPIO | Initial angle | Range |
+|---|---|---|---|
+| Base (q0) | 32 | 90° | 0° – 180° |
+| Shoulder (q2) | 33 | 105° | 25° – 180° |
+| Elbow (q1) | 25 | 90° | 0° – 135° |
+| Gripper | 26 | 106° (closed) | 88° – 106° |
 
-## Example folder contents
+---
 
-The project **hello_world** contains one source file in C language [hello_world_main.c](main/hello_world_main.c). The file is located in folder [main](main).
+## Flutter App — Control Modes
 
-ESP-IDF projects are built using CMake. The project build configuration is contained in `CMakeLists.txt` files that provide set of directives and instructions describing the project's source files and targets (executable, library, or both).
+| # | Screen | Description |
+|---|---|---|
+| 1 | Inverse kinematics | Control by joint angles (0–180°) or XYZ position |
+| 2 | Recorded movements | Predefined demo sequences; record and replay new ones |
+| 3 | Motion control (IMU) | Move the phone in your hand to control the arm via accelerometer and gyroscope |
 
-Below is short explanation of remaining files in the project folder.
+---
 
-```
-├── CMakeLists.txt
-├── pytest_hello_world.py      Python script used for automated testing
-├── main
-│   ├── CMakeLists.txt
-│   └── hello_world_main.c
-└── README.md                  This is the file you are currently reading
-```
+## Project Structure
 
-For more information on structure and contents of ESP-IDF projects, please refer to Section [Build System](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/build-system.html) of the ESP-IDF Programming Guide.
+| Module | Description |
+|---|---|
+| `firmware/` | ESP32 code — servo control, BLE, PID, transformation matrices |
+| `app/` | Flutter app — mobile control interface |
+| `visualizer/` | Python script — real-time 3D visualization |
+| `hardware/` | SolidWorks files and physical design reference |
 
-## Troubleshooting
+---
 
-* Program upload failure
+## Firmware — Calibration files
 
-    * Hardware connection is not correct: run `idf.py -p PORT monitor`, and reboot your board to see if there are any output logs.
-    * The baud rate for downloading is too high: lower your baud rate in the `menuconfig` menu, and try again.
+| File | Servo | Description |
+|---|---|---|
+| `servo_base_calibration.c` | Base (GPIO 32) | Range and center calibration |
+| `servo_shoulder_elbow_calibration.c` | Shoulder (GPIO 33) + Elbow (GPIO 25) | Range and center calibration |
+| `servo_gripper_calibration.c` | Gripper (GPIO 26) | Open/close cycle, ends closed |
+| `servo_gripper_calibration2.c` | Gripper (GPIO 26) | Manual control via serial (o/O/c/C keys) |
+| `servo_gripper_calibration3.c` | Gripper (GPIO 26) | 5 slow open/close cycles — final values: closed 106°, open 88° |
 
-## Technical support and feedback
+---
 
-Please use the following feedback channels:
+## Progress
 
-* For technical queries, go to the [esp32.com](https://esp32.com/) forum
-* For a feature request or bug report, create a [GitHub issue](https://github.com/espressif/esp-idf/issues)
+- [x] Mechanical design (SolidWorks + acrylic cut)
+- [x] Inverse kinematics (Arduino base project)
+- [x] ESP32 environment setup (ESP-IDF v6.1)
+- [x] Base servo calibration
+- [x] Shoulder + elbow servo calibration
+- [x] Gripper servo calibration (closed: 106°, open: 88°)
+- [ ] Main firmware structure
+- [ ] BLE stack
+- [ ] PID controller
+- [ ] MPU6050 integration
+- [ ] Flutter app
+- [ ] Python 3D visualizer
 
-We will get back to you as soon as possible.
+---
+
+## Credits
+
+Based on the MeArm robotic arm project by **Mario Youchia**:
+
+- 3D Model: [MeArm Robotic Arm — GrabCAD](https://grabcad.com/library/mearm-robotic-arm-1)
+- YouTube: [@marioyouchia](https://www.youtube.com/@marioyouchia)
+- GitHub: [Mario-Youchia](https://github.com/Mario-Youchia)
+- Base project: [MeArm-Robotic-Arm-Control](https://github.com/Mario-Youchia/MeArm-Robotic-Arm-Control)
+
+---
+
+## Institution
+
+**Yachay Tech University** — Urcuquí, Ecuador
+Biomechanics Course — Group Project
+
+Team members: *(to be added)*
+
+---
+
+## License
+
+MIT

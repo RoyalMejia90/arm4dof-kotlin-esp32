@@ -1,0 +1,14 @@
+=== FK/IK Calibration Results ===
+
+theta_AB = -0.669348 * servo_H + 117.817935
+theta_AD = 0.644342 * servo_E + 52.290132
+
+FK verification:
+  SE=90 SH=90: Calc X=-2.5 Z=-4.1 | Real X=87 Z=-4 | Err X=-89.5 Z=-0.1
+  SE=140 SH=120: Calc X=16.5 Z=-2.2 | Real X=134 Z=-38 | Err X=-117.5 Z=35.8
+  SE=110 SH=75: Calc X=3.2 Z=8.0 | Real X=86 Z=-19 | Err X=-82.8 Z=27.0
+  SE=80 SH=60: Calc X=-15.5 Z=1.5 | Real X=51 Z=-15 | Err X=-66.5 Z=16.5
+  SE=70 SH=75: Calc X=-13.0 Z=-2.1 | Real X=52 Z=-26 | Err X=-65.0 Z=23.9
+  SE=60 SH=90: Calc X=-12.9 Z=-6.3 | Real X=50 Z=-26 | Err X=-62.9 Z=19.7
+  SE=50 SH=100: Calc X=-13.7 Z=-8.6 | Real X=43 Z=-31 | Err X=-56.7 Z=22.4
+  SE=40 SH=90: Calc X=-23.2 Z=-5.1 | Real X=25 Z=-32 | Err X=-48.2 Z=26.9

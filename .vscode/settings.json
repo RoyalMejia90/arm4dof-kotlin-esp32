@@ -1,3 +1,6 @@
 {
-    "idf.currentSetup": "C:\\ESP32\\instalacion\\descargas\\v6.1\\esp-idf"
+    "idf.currentSetup": "C:\\ESP32\\instalacion\\descargas\\v6.1\\esp-idf",
+    "cmake.sourceDirectory": "C:/Users/royal/OneDrive/Documentos/Yachay/ING BIOMEDICINA/7 SEPTIMO/Biomec/arm4dof-flutter-esp32/firmware/arm4dof-esp32-idf",
+    "idf.monitorPort": "COM7",
+    "idf.flashType": "UART"
 }

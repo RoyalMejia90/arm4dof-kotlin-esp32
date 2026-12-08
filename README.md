@@ -1,75 +1,67 @@
-# arm4dof-flutter-esp32
+# ARM4DOF — Brazo robótico 4 GDL con ESP32, app Android y visualizador 3D
 
-4-DOF robotic arm controlled via ESP32, Flutter app and Python visualizer.
-Biomechanics course project — Yachay Tech University, Ecuador.
+Brazo tipo MeArm de 4 grados de libertad (base, hombro, codo, pinza) controlado por un
+**ESP32-WROOM-32** con un driver **PCA9685**, una **IMU MPU6050** en la pinza, una **app Android
+nativa (Kotlin + Jetpack Compose)** que se conecta por **BLE** y un **visualizador 3D en Python**.
+La cinemática directa e inversa (matrices homogéneas 4×4) se obtuvo de la geometría medida del brazo
+real, y firmware, app y visualizador usan exactamente las mismas constantes.
 
----
+Proyecto del curso de **Biomecánica** — Ingeniería Biomédica, Universidad Yachay Tech (Urcuquí, Ecuador).
 
-## About
+## Estructura del repositorio
 
-This project is an improvement of an existing Arduino-based robotic arm. It migrates the control to an **ESP32**, adds wireless Bluetooth control through a **Flutter mobile app**, and includes a **Python 3D visualizer** that shows the arm movement in real time alongside the physical arm.
-
----
-
-## Hardware
-
-- Acrylic structure based on SolidWorks design
-- 4× MG90S servo motors — one per degree of freedom (base, shoulder, elbow, gripper)
-- ESP32 as main microcontroller
-
----
-
-## Flutter App — Control Modes
-
-| # | Screen | Description |
-|---|---|---|
-| 1 | Inverse kinematics | Control by joint angles (0–180°) or XYZ position |
-| 2 | Recorded movements | Predefined demo sequences; record and replay new ones |
-| 3 | Motion control (IMU) | Move the phone in your hand to control the arm via accelerometer and gyroscope |
-
----
-
-## Project Structure
-
-| Module | Description |
+| Carpeta / archivo | Contenido |
 |---|---|
-| `firmware/` | ESP32 code — servo control, BLE, PID, transformation matrices |
-| `app/` | Flutter app — mobile control interface |
-| `visualizer/` | Python script — real-time 3D visualization |
-| `hardware/` | SolidWorks files and physical design reference |
+| [`firmware/`](firmware/README.md) | Firmware ESP-IDF v6.1: controlador suave, FK/IK, BLE (NimBLE), IMU, consola serie, pruebas de calibración |
+| [`app/ARM4DOF/`](app/ARM4DOF/README.md) | App Android (Kotlin + Compose): control por articulaciones y X/Z, matrices, secuencias, control con el celular |
+| [`visualizer/`](visualizer/README.md) | Visualizador 3D en Python (matplotlib), sin conexión o en vivo por USB, BLE o UDP |
+| [`hardware/`](hardware/README.md) | Esquemático eléctrico (PDF/PNG/SVG) y conexiones |
+| [`CONTEXT.md`](CONTEXT.md) | Bitácora técnica: decisiones, calibración, geometría medida, protocolo, pendientes |
+| [`COMMANDS.md`](COMMANDS.md) | Comandos útiles de ESP-IDF y de la consola |
+| `calibration_fk.py` | Ajuste por mínimos cuadrados del modelo servo → ángulo de eslabón |
 
----
+## Arquitectura
 
-## Progress
+```
+App Android (Kotlin)  ──BLE "ARM4DOF"──►  ESP32-WROOM-32
+                                           ├─ arm_ctrl   controlador suave, paro de emergencia
+                                           ├─ kinematics FK / IK con matrices 4×4
+                                           ├─ arm_ble    servidor GATT (NimBLE)
+                                           └─ I2C (GPIO21 SDA / GPIO22 SCL)
+                                               ├─ PCA9685 0x40 → CH0 base, CH4 hombro, CH8 codo, CH12 pinza
+                                               └─ MPU6050 0x68 (en la pinza)
+Visualizador Python ◄── USB serie / BLE STATE / UDP
+```
 
-- [x] Mechanical design (SolidWorks + acrylic cut)
-- [x] Inverse kinematics (Arduino base project)
-- [ ] ESP32 firmware migration
-- [ ] Flutter app
-- [ ] Python 3D visualizer
+## Inicio rápido
 
----
+1. **Hardware:** cablea según [`hardware/README.md`](hardware/README.md). USB primero, fuente de 5 V de los servos al final.
+2. **Firmware:** ver [`firmware/README.md`](firmware/README.md) (`idf.py build`, `idf.py -p COM7 flash monitor`).
+3. **App:** abre `app/ARM4DOF` en Android Studio y ejecútala en tu celular ([instrucciones](app/ARM4DOF/README.md)).
+4. **Visualizador:** `pip install -r visualizer/requirements.txt` y `python visualizer/arm_viz.py`.
 
-## Credits
+## Rangos seguros de los servos
 
-Based on the MeArm robotic arm project by **Mario Youchia**:
+| Servo | Canal PCA9685 | Centro / HOME | Rango seguro |
+|---|---|---|---|
+| Base | CH0 | 92° | 47° – 137° |
+| Hombro | CH4 | 90° | 40° – 120° |
+| Codo | CH8 | 90° | 35° – 140° |
+| Pinza | CH12 | 88° (abierta) | 88° abierta – 106° cerrada |
 
-- 3D Model: [MeArm Robotic Arm — GrabCAD](https://grabcad.com/library/mearm-robotic-arm-1)
-- YouTube: [@marioyouchia](https://www.youtube.com/@marioyouchia)
-- GitHub: [Mario-Youchia](https://github.com/Mario-Youchia)
-- Base project: [MeArm-Robotic-Arm-Control](https://github.com/Mario-Youchia/MeArm-Robotic-Arm-Control)
+Nunca mandes 0° ni 180° a un servo. Todos los programas recortan los ángulos a estos rangos.
 
----
+## Estado
 
-## Institution
+- [x] Mecánica, calibración de los 4 servos, driver PCA9685
+- [x] Modelo cinemático ajustado (RMS 4.8 mm en X, 2.5 mm en Z) y probado en el brazo real
+- [x] Firmware completo: controlador suave, paro de emergencia, BLE, IMU, consola
+- [x] App Android nativa con modo demo
+- [x] Visualizador 3D en Python
+- [ ] Pruebas finales de la app con el brazo real e informe
 
-**Yachay Tech University** — Urcuquí, Ecuador
-Biomechanics Course — Group Project
+## Créditos
 
-Team members: *(to be added)*
-
----
-
-## License
-
-MIT
+- Diseño mecánico base: [MeArm Robotic Arm (GrabCAD)](https://grabcad.com/library/mearm-robotic-arm-1)
+- Proyecto de referencia: [MeArm-Robotic-Arm-Control](https://github.com/Mario-Youchia/MeArm-Robotic-Arm-Control) de Mario Youchia
+- Equipo: ver los coautores de los commits.

@@ -1,0 +1,31 @@
+FIRMWARE: BLE + IK + IMU (MPU6050) + emergency stop
+====================================================
+Extract this zip INSIDE firmware\arm4dof-esp32-idf\  (overwrite when asked).
+It already contains the edited pca9685.c / pca9685.h (shared I2C bus for the IMU).
+
+Files:
+  sdkconfig.defaults            (project root: enables NimBLE, 4 MB flash, large app partition)
+  main\CMakeLists.txt           (new source list; the only app_main is in arm_main.c)
+  main\arm_main.c, arm_ctrl.c/.h, arm_ble.c/.h, mpu6050.c/.h
+  main\pca9685\pca9685.c/.h
+  main\kinematics\kinematics.c/.h
+
+Build:
+  . C:\ESP32\instalacion\descargas\v6.1\esp-idf\export.ps1
+  cd firmware\arm4dof-esp32-idf
+  Remove-Item sdkconfig -Force -ErrorAction SilentlyContinue
+  Remove-Item build -Recurse -Force -ErrorAction SilentlyContinue
+  idf.py set-target esp32
+  idf.py build
+  idf.py -p COM7 flash monitor
+
+IMU wiring (GY-521): VCC->3V3, GND->GND, SDA->GPIO21, SCL->GPIO22 (same lines as the PCA9685,
+you can take them from the PCA9685 header). AD0 -> GND of the same board. Keep the arm STILL while booting.
+
+Console (monitor):
+  x           EMERGENCY STOP (immediate, no Enter)      r   re-arm
+  h           HOME                                      v 30   speed %
+  j B S E G   joints in degrees (base shoulder elbow gripper)
+  g X Z B G   gripper tip target: X (mm from base), Z (mm from floor), base deg, gripper deg
+              example: g 102 57 92 88
+  z           tare IMU (arm at HOME)    imu   print IMU    shock 1.5   shock threshold in g (0 = off)

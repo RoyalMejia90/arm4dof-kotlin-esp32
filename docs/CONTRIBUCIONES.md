@@ -5,7 +5,7 @@
 | Member | GitHub |
 |---|---|
 | Rommel Tuquerres | `RoyalMejia90` |
-| Nathalia Marquez | `nathaliamarquez30-celdas` |
+| Nathalia Marquez | `nathaliamarquez30-cell` |
 | Natasha Ipiales | `natashaipiales7-afk` |
 
 ## How we worked

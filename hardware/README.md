@@ -10,7 +10,7 @@ Se genera con `python draw_schematic.py esquematico_arm4dof.png` (matplotlib); n
 
 - ESP32-WROOM-32 DevKit de 38 pines (USB CP210x)
 - PCA9685, driver PWM de 16 canales (I2C 0x40)
-- 4× servos MG90S (base y hombro negros de 2500 µs; codo y pinza estándar de 2400 µs)
+- Servos: 2x MG90S metal gears (base and shoulder), 2x SG90 plastic gears (elbow and gripper)
 - MPU6050 en la pinza (I2C 0x68; el módulo usado es un clon con `WHO_AM_I = 0x74`)
 - Fuente externa de 5 V, al menos 3 A, para los servos
 - Estructura de acrílico (diseño MeArm en SolidWorks)

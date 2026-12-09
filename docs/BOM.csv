@@ -4,14 +4,13 @@ item,component,description,quantity,unit,unit_price_usd,total_price_usd,supplier
 3,MG90S servo,"Micro servo, metal gears",2,pcs,4.5,9.0,Purchased by the team,Base and shoulder
 4,SG90 servo,"Micro servo, plastic gears",2,pcs,2.5,5.0,Purchased by the team,Elbow and gripper
 5,MPU6050 GY-521,"6-axis IMU, I2C 0x68",1,pcs,8,8,Purchased by the team,On the gripper: shock detection for the emergency stop
-6,External 5 V power supply,"5 V, at least 3 A",1,pcs,15,15,Purchased by the team,Servos only
-7,Electrolytic capacitor C1,On the PCA9685 V+/GND terminal (record the real value),1,pcs,0.5,0.5,Purchased by the team,Absorbs servo current peaks
-8,Electrolytic capacitor C2,10 µF between EN and GND of the ESP32,1,pcs,0.5,0.5,Purchased by the team,Helps the board enter download mode when flashing
-9,Acrylic sheet,"2.5 mm thick, laser cut (MeArm parts)",1,sheet,4,4,Purchased by the team,Record the sheet size
-10,Laser cutting service,Cutting of the arm parts,1,service,6,6,Purchased by the team,
-11,M3 hardware,M3 screws and nuts (several lengths),1,set,2.5,2.5,Yachay Tech lab (loan),"Record the real quantity; reference price, not paid by the team"
-12,Dupont jumper wires,Male-female and female-female,1,set,0,0,Yachay Tech lab (loan),
-13,USB cable,Micro-USB data cable,1,pcs,0,0,Yachay Tech lab (loan),Powers and flashes the ESP32
-14,Android phone,With BLE; runs the app and provides the IMU,1,pcs,0,0,Own device,Not purchased (team member's phone)
-,TOTAL (reference value),,,,,68.0,,
-,TOTAL paid by the team,,,,,55.5,,
+6,Regulated bench power supply,5 V regulated bench supply,1,pcs,15,15,Purchased by the team,"Servos only; regulated output, so no extra bulk capacitor was used"
+7,Electrolytic capacitor 10 µF (C2),10 µF between EN and GND of the ESP32,1,pcs,0.5,0.5,Purchased by the team,Helps the board enter download mode when flashing
+8,Acrylic sheet,"2.5 mm thick, laser cut (MeArm parts)",1,sheet,4,4,Purchased by the team,Record the sheet size
+9,Laser cutting service,Cutting of the arm parts,1,service,6,6,Purchased by the team,
+10,M3 hardware,M3 screws and nuts (several lengths),1,set,2.5,2.5,Yachay Tech lab (loan),"Record the real quantity; reference price, not paid by the team"
+11,Dupont jumper wires,Male-female and female-female,1,set,0,0,Yachay Tech lab (loan),
+12,USB cable,Micro-USB data cable,1,pcs,0,0,Yachay Tech lab (loan),Powers and flashes the ESP32
+13,Android phone,With BLE; runs the app and provides the IMU,1,pcs,0,0,Own device,Not purchased (team member's phone)
+,TOTAL (reference value),,,,,67.5,,
+,TOTAL paid by the team,,,,,55.0,,

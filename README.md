@@ -69,8 +69,10 @@ Follow [`docs/wiring.png`](docs/wiring.png) and the schematic in [`hardware/`](h
 
 - Shared I2C bus: **SDA = GPIO21, SCL = GPIO22** to the PCA9685 (0x40) and the MPU6050 (0x68, AD0 to GND).
 - VCC of the PCA9685 and the MPU6050 goes to the ESP32 **3V3** pin.
-- The servos are powered by an **external 5 V supply (≥ 3 A)** on the PCA9685 V+/GND terminal, with an
-  electrolytic capacitor in parallel. **Never** power them from the ESP32 USB.
+- The servos are powered by a **regulated 5 V bench supply** on the PCA9685 V+/GND terminal. **Never**
+  power them from the ESP32 USB. We did not add a bulk capacitor on the servo rail because the bench
+  supply already has a regulated output; the only capacitor in the circuit is the 10 µF one between
+  EN and GND used for flashing.
 - **Common GND** between the ESP32, PCA9685, MPU6050 and the supply.
 - Power-up order: ESP32 USB first, servo supply last.
 

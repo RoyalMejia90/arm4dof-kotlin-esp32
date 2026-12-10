@@ -67,8 +67,10 @@ object PickPlace {
             }
         }
 
-        add(Joints.HOME)                                                        // 1. HOME, pinza abierta
-        add(pose(pickBase, pickR, safeZ, open, last), dwell = 200)              // 2. sobre el objeto
+        add(Joints.HOME)                                                        // 1. HOME, gripper fully open
+        add(Joints.HOME.copy(base = pickBase), dwell = 200)                     // 2. turn the base while still high
+        val homeTip = fk(Joints.HOME.elbow, Joints.HOME.shoulder)
+        line(pickBase, pickBase, homeTip.x, pickR, homeTip.z, safeZ, open, 6)   // 3. go above the object (never low)
         line(pickBase, pickBase, pickR, pickR, safeZ, pickZ, open, 5)           // 3. baja recto
         add(last.copy(gripper = closed), dwell = 600)                           // 4. cierra la garra
         line(pickBase, pickBase, pickR, pickR, pickZ, safeZ, closed, 5)         // 5. sube recto

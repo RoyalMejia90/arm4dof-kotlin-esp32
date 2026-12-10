@@ -2,6 +2,12 @@
 
 package ec.edu.yachaytech.arm4dof.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import ec.edu.yachaytech.arm4dof.core.Joints
+import ec.edu.yachaytech.arm4dof.core.Waypoint
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -120,28 +126,43 @@ fun VisionScreen(arm: ArmViewModel, vv: VisionViewModel = viewModel()) {
         }
     }
 
-    // ---- diálogo de altura ----
+    // ---- object height + grip height ----
     askHeight?.let { mode ->
-        var txt by remember(mode) { mutableStateOf(vv.grabZ.roundToInt().toString()) }
+        var hTxt by remember(mode) { mutableStateOf(vv.objH.roundToInt().toString()) }
+        var gTxt by remember(mode) { mutableStateOf(vv.grabZ.roundToInt().toString()) }
+        var gTouched by remember(mode) { mutableStateOf(false) }
+        val h = hTxt.toDoubleOrNull() ?: vv.objH
+        val g = gTxt.toDoubleOrNull() ?: (h / 2)
         AlertDialog(
             onDismissRequest = { askHeight = null },
-            title = { Text(if (mode == "grab") "At what height should the gripper close?" else "How tall is the object?") },
+            title = { Text("Object size") },
             text = {
-                androidx.compose.foundation.layout.Column {
-                    Text("Roughly how many mm above the floor (the sheet) is the part of the object where the gripper should " +
-                        "close? E.g. a 16 mm dice → 8–10 mm. Lowest reachable ≈ ${Kin.Z_MIN.roundToInt()} mm.",
-                        fontSize = 14.sp)
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeightSketch(h, g, VisionViewModel.SAFE_MARGIN)
                     OutlinedTextField(
-                        value = txt, onValueChange = { txt = it.filter { c -> c.isDigit() || c == '.' } },
-                        singleLine = true, label = { Text("Height (mm)") },
+                        value = hTxt,
+                        onValueChange = { v ->
+                            hTxt = v.filter { c -> c.isDigit() || c == '.' }
+                            // default grip height = half of the object, unless the user typed one
+                            if (!gTouched) hTxt.toDoubleOrNull()?.let { gTxt = (it / 2).roundToInt().toString() }
+                        },
+                        singleLine = true, label = { Text("Object height from the table (mm)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
+                    OutlinedTextField(
+                        value = gTxt, onValueChange = { gTouched = true; gTxt = it.filter { c -> c.isDigit() || c == '.' } },
+                        singleLine = true, label = { Text("Grip height: where the fingers close (mm)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    Text("The gripper opens fully, moves above the object at height + ${VisionViewModel.SAFE_MARGIN.roundToInt()} mm, " +
+                        "goes straight down to the grip height and only then closes.", fontSize = 14.sp, color = Q.Muted)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val z = (txt.toDoubleOrNull() ?: vv.grabZ).coerceIn(Kin.Z_MIN, Kin.Z_MAX)
-                    vv.updateGrabZ(z)
+                    val hh = h.coerceIn(5.0, 70.0)
+                    val z = g.coerceIn(8.0, hh.coerceAtLeast(8.0))
+                    vv.updateObjH(hh); vv.updateGrabZ(z)
                     val (seq, msg) = if (mode == "grab") vv.buildGrasp(z) else vv.buildHover(z)
                     askHeight = null
                     if (seq == null) vv.alert = msg else confirm = seq to msg
@@ -279,10 +300,26 @@ fun VisionScreen(arm: ArmViewModel, vv: VisionViewModel = viewModel()) {
                         Text("Photo taken from behind the arm (swaps left/right)", fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Switch(checked = c.mirror, onCheckedChange = { vv.updateCalib(c.copy(mirror = it)) })
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Low calibration pose (recommended)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (vv.lowCalib) "Tip at r 100 mm, 15 mm above the paper: almost no parallax in the photo."
+                                else "HOME: tip 57 mm above the paper, so it looks shifted in the photo.", fontSize = 13.sp, color = Q.Muted)
+                        }
+                        Switch(checked = vv.lowCalib, onCheckedChange = vv::updateLowCalib)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            val j = if (vv.lowCalib) vv.calibPoseJoints() else Joints.HOME
+                            arm.play(Sequence("Calibration pose", listOf(Waypoint(Joints.HOME), Waypoint(j, 500)), speed = 30), 1)
+                        },
+                        enabled = link != null && playing == null, modifier = Modifier.fillMaxWidth(),
+                    ) { Text("1) Move arm to the calibration pose") }
+                    Text("2) Take the photo (step 1) while the arm stays there, then press:", fontSize = 14.sp)
                     Button(onClick = { vv.autoCalibrate() }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (vv.gripper != null) "Auto-calibrate from the gripper" else "Gripper not found in this photo")
                     }
-                    Text("Take the photo with the arm at HOME: the app finds the two dark fingers and uses their tip. " +
+                    Text("The app finds the two dark fingers and uses their tip. " +
                         "If it is a bit off, drag the purple TIP marker onto the real gripper tip. " +
                         "You can also drag the object and the target markers.",
                         fontSize = 14.sp)
@@ -290,7 +327,7 @@ fun VisionScreen(arm: ArmViewModel, vv: VisionViewModel = viewModel()) {
             }
             item {
                 if (!Features.VISION_AGARRE) UnavailableCard("5. Grab") else SectionCard("5. Grab") {
-                    Text("Gripper closes at ${vv.grabZ.roundToInt()} mm above the sheet (asked before moving).",
+                    Text("Object ${vv.objH.roundToInt()} mm high · grip at ${vv.grabZ.roundToInt()} mm (asked before moving).",
                         fontSize = 15.sp)
                     Row {
                         OutlinedButton(onClick = { askHeight = "hover" }, enabled = vv.target != null && playing == null,
@@ -304,8 +341,19 @@ fun VisionScreen(arm: ArmViewModel, vv: VisionViewModel = viewModel()) {
                         }
                     }
                     if (playing != null) TextButton(onClick = arm::stopPlaying) { Text("Stop sequence") }
-                    Text("First use 'Hover above' to check that the gripper ends up over the object. If it is " +
-                        "off, adjust the base position (step 4).", fontSize = 14.sp)
+                    Text("Fine aim (moves the object marker)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Reach", fontSize = 14.sp, modifier = Modifier.width(48.dp))
+                        OutlinedButton(onClick = { vv.nudge(-2.0, 0.0) }, enabled = vv.target != null, modifier = Modifier.weight(1f)) { Text("−2 mm") }
+                        OutlinedButton(onClick = { vv.nudge(2.0, 0.0) }, enabled = vv.target != null, modifier = Modifier.weight(1f)) { Text("+2 mm") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Base", fontSize = 14.sp, modifier = Modifier.width(48.dp))
+                        OutlinedButton(onClick = { vv.nudge(0.0, -1.0) }, enabled = vv.target != null, modifier = Modifier.weight(1f)) { Text("−1°") }
+                        OutlinedButton(onClick = { vv.nudge(0.0, 1.0) }, enabled = vv.target != null, modifier = Modifier.weight(1f)) { Text("+1°") }
+                    }
+                    Text("Use 'Hover above' first. If the gripper is not centred over the object, use Fine aim " +
+                        "and hover again. When it is centred, press Grab.", fontSize = 14.sp)
                 }
             }
         }
@@ -476,4 +524,37 @@ private fun TargetInfo(vv: VisionViewModel) {
         fontFamily = Mono, fontSize = 14.sp,
         color = if (ok) Q.Lime else Q.Danger,
     )
+}
+
+/** Side sketch: table, object of height [h], grip line at [g] and the safe pass line above. */
+@Composable
+private fun HeightSketch(h: Double, g: Double, margin: Double) {
+    val tm = rememberTextMeasurer()
+    Canvas(Modifier.fillMaxWidth().height(150.dp).background(Q.SurfaceHigh, RoundedCornerShape(10.dp))) {
+        val top = 12f; val floor = size.height - 22f
+        val maxH = (h + margin + 10).coerceAtLeast(40.0)
+        fun y(mm: Double) = (floor - (mm / maxH) * (floor - top)).toFloat()
+        val st = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        drawLine(Q.Muted, Offset(10f, floor), Offset(size.width - 10f, floor), 3f)
+        drawText(tm, "table (0 mm)", Offset(14f, floor + 2f), st.copy(color = Q.Muted))
+        val ox = size.width * 0.32f; val ow = size.width * 0.18f
+        drawRect(Q.Purple, Offset(ox, y(h)), androidx.compose.ui.geometry.Size(ow, floor - y(h)))
+        drawRect(Q.PurpleLight, Offset(ox, y(h)), androidx.compose.ui.geometry.Size(ow, floor - y(h)), style = Stroke(2f))
+        drawText(tm, "object ${h.roundToInt()} mm", Offset(ox + ow + 8f, y(h) - 8f), st.copy(color = Q.PurpleLight))
+        // grip line + jaws
+        drawLine(Q.Lime, Offset(ox - 24f, y(g)), Offset(ox + ow + 24f, y(g)), 3f)
+        drawLine(Q.Lime, Offset(ox - 10f, y(g) - 18f), Offset(ox - 4f, y(g)), 5f)
+        drawLine(Q.Lime, Offset(ox + ow + 10f, y(g) - 18f), Offset(ox + ow + 4f, y(g)), 5f)
+        drawText(tm, "grip ${g.roundToInt()} mm", Offset(ox + ow + 30f, y(g) - 8f), st.copy(color = Q.Lime))
+        // safe pass
+        val sy = y(h + margin)
+        drawLine(Q.Teal, Offset(10f, sy), Offset(size.width - 10f, sy), 2f,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        drawText(tm, "pass above: ${(h + margin).roundToInt()} mm", Offset(14f, sy - 18f), st.copy(color = Q.Teal))
+        // vertical arrow down
+        val ax = ox + ow / 2
+        drawLine(Q.Lime, Offset(ax, sy + 4f), Offset(ax, y(h) - 6f), 2f)
+        drawLine(Q.Lime, Offset(ax, y(h) - 6f), Offset(ax - 6f, y(h) - 14f), 2f)
+        drawLine(Q.Lime, Offset(ax, y(h) - 6f), Offset(ax + 6f, y(h) - 14f), 2f)
+    }
 }

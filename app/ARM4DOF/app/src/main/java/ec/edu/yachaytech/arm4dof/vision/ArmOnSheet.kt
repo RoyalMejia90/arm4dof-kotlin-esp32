@@ -43,6 +43,9 @@ data class SheetCalib(val baseU: Double = 150.0, val baseOff: Double = 30.0, val
         val homeX = fk(90.0, 90.0).x
         return copy(baseU = u, baseOff = homeX - v)
     }
+
+    /** Calibrates with the gripper tip seen at (u, v) when the arm is at base 92° and reach [r] mm. */
+    fun calibratedFromTip(u: Double, v: Double, r: Double): SheetCalib = copy(baseU = u, baseOff = r - v)
 }
 
 /** Alcance radial de la punta a una altura z (mm), según la IK del firmware. */

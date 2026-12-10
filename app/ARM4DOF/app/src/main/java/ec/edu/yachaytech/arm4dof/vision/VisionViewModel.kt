@@ -50,7 +50,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     /** Calibrates the base from the detected gripper tip (the arm must be at HOME in the photo). */
     fun autoCalibrate(): Boolean {
         val g = gripper ?: run { alert = "I couldn't find the gripper (two dark fingers). Drag the TIP marker onto the gripper tip instead."; return false }
-        updateCalib(calib.calibratedFromHomeTap(g.tipU, g.tipV))
+        updateCalib(calib.calibratedFromTip(g.tipU, g.tipV, calibR))
         info = "Calibrated from the gripper tip (${if (g.twoFingers) "both fingers" else "one finger"} found): axis " +
             "${"%.0f".format(calib.baseU)} mm from the left edge, ${"%.0f".format(calib.baseOff)} mm outside the sheet."
         return true
@@ -64,7 +64,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     data class BlobMk(val i: Int) : Marker
 
     /** Calibrated HOME tip position on the sheet (where the gripper tip should be with the arm at HOME). */
-    fun homeTip(): Pair<Double, Double> = calib.toSheet(Kin.BASE_CENTER, fk(90.0, 90.0).x)
+    fun homeTip(): Pair<Double, Double> = calib.toSheet(Kin.BASE_CENTER, calibR)
 
     /** Marker within 12 mm of (u, v), if any. Target, destination and tip win over detected objects. */
     fun markerAt(u: Double, v: Double): Marker? {
@@ -82,7 +82,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         when (m) {
             TargetMk -> target = uu to vv
             DestMk -> dest = uu to vv
-            TipMk -> updateCalib(calib.calibratedFromHomeTap(uu, vv))
+            TipMk -> updateCalib(calib.calibratedFromTip(uu, vv, calibR))
             is BlobMk -> if (m.i in blobs.indices) {
                 blobs = blobs.toMutableList().also { it[m.i] = it[m.i].copy(u = uu, v = vv) }
                 target = uu to vv
@@ -118,6 +118,25 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     fun updateGrabZ(z: Double) {
         grabZ = z
         prefs.edit().putFloat("grabZ", z.toFloat()).apply()
+    }
+
+    /** Height of the object above the table (mm). The gripper passes over it with SAFE_MARGIN of clearance. */
+    var objH by mutableStateOf(prefs.getFloat("objH", 40f).toDouble()); private set
+    fun updateObjH(h: Double) { objH = h; prefs.edit().putFloat("objH", h.toFloat()).apply() }
+
+    /**
+     * Calibration pose. LOW (recommended): base 92°, tip at r = 100 mm and z = 15 mm, almost on the paper, so the
+     * photo has almost no parallax. HOME: tip at r = 96.9 mm but 57 mm above the paper (the photo shows it shifted).
+     */
+    var lowCalib by mutableStateOf(prefs.getBoolean("lowCalib", true)); private set
+    fun updateLowCalib(b: Boolean) { lowCalib = b; prefs.edit().putBoolean("lowCalib", b).apply() }
+    val calibR: Double get() = if (lowCalib) CALIB_R else fk(90.0, 90.0).x
+
+    /** Fine aim: moves the selected object [dr] mm along the arm and [dBase] degrees around the base. */
+    fun nudge(dr: Double, dBase: Double) {
+        val t = target ?: return
+        val (b, r) = calib.toArm(t.first, t.second)
+        target = calib.toSheet(b + dBase, (r + dr).coerceAtLeast(20.0))
     }
 
     // ---------------- foto ----------------
@@ -204,7 +223,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
             }
             TapMode.DEST -> dest = u to v
             TapMode.CALIB -> {
-                updateCalib(calib.calibratedFromHomeTap(u, v))
+                updateCalib(calib.calibratedFromTip(u, v, calibR))
                 info = "Base calibrated: axis ${"%.0f".format(calib.baseU)} mm from the left edge and " +
                     "${"%.0f".format(calib.baseOff)} mm outside the sheet."
                 tapMode = TapMode.OBJECT
@@ -235,8 +254,13 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
                 "at that height the reach is ${"%.0f".format(reach.rMin)} to ${"%.0f".format(reach.rMax)} mm)."
         if (db !in Kin.BASE_MIN..Kin.BASE_MAX || !reach.contains(dr))
             return null to "The target is out of reach."
-        val top = min(z + 25, min(Reach.maxZAt(pr, z, 77.0), Reach.maxZAt(dr, z, 77.0)))
-        val safeZ = max(top, z + 5)
+        // pass over the object with SAFE_MARGIN of clearance, then go straight down
+        val want = max(objH + SAFE_MARGIN, z + 15)
+        val canReach = min(Reach.maxZAt(pr, z, 80.0), Reach.maxZAt(dr, z, 80.0))
+        if (canReach < objH + 8)
+            return null to "The object is too tall for that spot: there the gripper can only rise to " +
+                "${"%.0f".format(canReach)} mm, and the object is ${"%.0f".format(objH)} mm high. Move it closer to the arm."
+        val safeZ = min(want, canReach)
         val inward = max(0.0, min(30.0, min(pr, dr) - reach.rMin - 5))
         val pts = PickPlace.build(pb, pr, z, db, dr, z, safeZ, inward, 5.0)
         return Sequence("Vision: grab and carry", pts, speed = 30) to
@@ -249,13 +273,21 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         val t = target ?: return null to "Select the object first."
         val (pb, pr) = calib.toArm(t.first, t.second)
         if (pb !in Kin.BASE_MIN..Kin.BASE_MAX) return null to "The object is outside the base rotation."
-        val hz = min(z + 25, Reach.maxZAt(pr, z, 77.0))
+        val hz = min(max(objH + SAFE_MARGIN, z + 15), Reach.maxZAt(pr, z, 80.0))
         val above = PickPlace.pose(pb, pr, hz, Kin.GRIP_OPEN)
-        return Sequence("Vision: hover above object", listOf(Waypoint(Joints.HOME), Waypoint(above, 1500)), speed = 30) to
+        val pts = listOf(Waypoint(Joints.HOME), Waypoint(Joints.HOME.copy(base = pb), 200), Waypoint(above, 1500))
+        return Sequence("Vision: hover above object", pts, speed = 30) to
             "Above the object at ${"%.0f".format(hz)} mm (base ${"%.0f".format(pb)}°, r ${"%.0f".format(pr)} mm)"
     }
 
+    /** Sends the arm to the low calibration pose (take the photo when it stops). */
+    fun calibPoseJoints(): Joints = PickPlace.pose(Kin.BASE_CENTER, CALIB_R, CALIB_Z, Kin.GRIP_OPEN)
+
     companion object {
+        const val SAFE_MARGIN = 20.0
+        const val CALIB_R = 100.0
+        const val CALIB_Z = 15.0
+
         fun decode(ctx: Context, uri: Uri): Bitmap {
             val maxSide = 2000
             val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

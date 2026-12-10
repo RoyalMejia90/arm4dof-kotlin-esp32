@@ -24,7 +24,7 @@ def gnd(x,y):
 RED="#C62828"; BLK="#222222"; SDA="#1565C0"; SCL="#F9A825"; SIG="#EF6C00"; V33="#8E24AA"; BLE="#00897B"
 
 ax.text(80,121,"ARM4DOF: wiring diagram",ha="center",fontsize=17,weight="bold",color="#1B2A41")
-ax.text(80,117.6,"ESP32-WROOM-32 + PCA9685 (I2C) + 4 servos + MPU6050 on the gripper · regulated bench supply for the servos, common GND",ha="center",fontsize=10,color="#444")
+ax.text(80,117.6,"ESP32-WROOM-32 + PCA9685 (I2C) + 4 servos + MPU6050 on the gripper · regulated 5 V / 7.5 A supply for the servos, common GND",ha="center",fontsize=10,color="#444")
 
 box(3,70,30,22,"Android phone",["App ARM4DOF (Kotlin)","Sliders, X/Z IK, sequences","Phone IMU = controller","(Android rotation vector)","STOP button always visible"],fc="#E0F2F1",ec=BLE)
 box(3,44,30,17,"PC (USB only)",["Powers and flashes the ESP32","Serial console: x stop,","r re-arm, h HOME"],fc="#F5F5F5",ec="#555")
@@ -38,7 +38,7 @@ for i,(ch,n,m) in enumerate([("CH0","Base","MG90S"),("CH4","Shoulder","MG90S"),(
     box(140,yc-3.5,18,7,n,[m],fc="#FFEBEE",ec=RED)
     w([(128.4,yc),(139.6,yc)],SIG,2); lab(134,yc+1.4,ch,SIG,fs=7.8)
 ax.text(149,38+O,"3 wires per servo:\norange signal, red V+, brown GND",ha="center",fontsize=7.6,color=RED,style="italic")
-box(98,4,30,14,"Regulated bench supply, 5 V",["Servos only (no extra capacitor:","the bench supply is regulated)"],fc="#FFEBEE",ec=RED)
+box(98,4,30,14,"Regulated PSU, 5 V DC, 7.5 A",["NVVV switching supply, 110/220 V AC input","Servos only (no extra capacitor needed)"],fc="#FFEBEE",ec=RED)
 # power
 w([(122,18.4),(122,45.6)],RED); lab(122,36,"+5 V",RED)
 w([(104,18.4),(104,45.6)],BLK); lab(104,36,"GND",BLK)

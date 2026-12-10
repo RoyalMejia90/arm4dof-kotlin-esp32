@@ -11,6 +11,15 @@ Biomedical Engineering, Yachay Tech University (Urcuquí, Ecuador).
 
 **Team:** Rommel Tuquerres, Nathalia Marquez and Natasha Ipiales.
 
+## Getting the code
+
+```bash
+git clone https://github.com/RoyalMejia90/arm4dof-kotlin-esp32.git
+```
+
+This repository was previously called `arm4dof-flutter-esp32`; GitHub redirects the old URL. The app was
+first prototyped in Flutter, but the final app is the native Kotlin one in `app/ARM4DOF/`.
+
 ## Repository structure
 
 ```
@@ -69,9 +78,10 @@ Follow [`docs/wiring.png`](docs/wiring.png) and the schematic in [`hardware/`](h
 
 - Shared I2C bus: **SDA = GPIO21, SCL = GPIO22** to the PCA9685 (0x40) and the MPU6050 (0x68, AD0 to GND).
 - VCC of the PCA9685 and the MPU6050 goes to the ESP32 **3V3** pin.
-- The servos are powered by a **regulated 5 V bench supply** on the PCA9685 V+/GND terminal. **Never**
-  power them from the ESP32 USB. We did not add a bulk capacitor on the servo rail because the bench
-  supply already has a regulated output; the only capacitor in the circuit is the 10 µF one between
+- The servos are powered by a **regulated switching power supply (NVVV, 110/220 V AC input, 5 V DC,
+  7.5 A)** on the PCA9685 V+/GND terminal. **Never** power them from the ESP32 USB. 7.5 A covers all four
+  micro servos even if they stall at the same time. We did not add a bulk capacitor on the servo rail
+  because the supply already has a regulated output; the only capacitor in the circuit is the 10 µF one between
   EN and GND used for flashing.
 - **Common GND** between the ESP32, PCA9685, MPU6050 and the supply.
 - Power-up order: ESP32 USB first, servo supply last.

@@ -33,7 +33,7 @@ interface ArmLink {
 
 /** Imita arm_ctrl.c: interpolación coseno, e-stop, IK, hold. */
 class MockArmLink(scope: CoroutineScope) : ArmLink {
-    override val name = "Simulador (demo)"
+    override val name = "Simulator (demo)"
     override val isDemo = true
     override val states = MutableSharedFlow<ArmState>(extraBufferCapacity = 8)
     override val imu = MutableSharedFlow<ImuData>(extraBufferCapacity = 8)

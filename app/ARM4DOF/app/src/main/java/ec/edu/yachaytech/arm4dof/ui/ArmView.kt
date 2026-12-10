@@ -79,7 +79,7 @@ fun ArmView(
             ) {
                 val m = SideMap(size.width, size.height)
                 // piso
-                drawLine(Color.Gray, m.map(X_LO, 0.0), m.map(X_HI, 0.0), 3f)
+                drawLine(Q.Muted, m.map(X_LO, 0.0), m.map(X_HI, 0.0), 3f)
                 // espacio de trabajo medido
                 val tl = m.map(Kin.X_MIN, Kin.Z_MAX)
                 val br = m.map(Kin.X_MAX, Kin.Z_MIN)
@@ -87,20 +87,20 @@ fun ArmView(
                 drawRect(cs.primary.copy(alpha = 0.5f), tl, Size(br.x - tl.x, br.y - tl.y), style = Stroke(2f))
                 // columna de la base
                 val a = fkChain(90.0, 90.0, 0.0).w[0]
-                drawLine(Color.Gray, m.map(a.px, 0.0), m.map(a.px, a.pz), 16f)
+                drawLine(Q.Muted, m.map(a.px, 0.0), m.map(a.px, a.pz), 16f)
 
                 if (ghost != null) drawArm(m, ghost, cs.tertiary.copy(alpha = 0.5f), 6f)
                 drawArm(m, joints, cs.primary, 10f)
 
                 if (target != null) {
                     val p = m.map(target.x, target.z)
-                    val c = Color(0xFFFFAB40)
+                    val c = Q.Lime
                     drawCircle(c, 14f, p, style = Stroke(4f))
                     drawLine(c, p - Offset(22f, 0f), p + Offset(22f, 0f), 3f)
                     drawLine(c, p - Offset(0f, 22f), p + Offset(0f, 22f), 3f)
                 }
             }
-            Text("Vista lateral X-Z · área = espacio medido", fontSize = 10.sp,
+            Text("Side view X-Z · area = measured workspace", fontSize = 13.sp,
                 color = cs.onSurfaceVariant, modifier = Modifier.padding(6.dp))
         }
         Spacer(Modifier.width(8.dp))
@@ -115,7 +115,7 @@ fun ArmView(
                 drawLine(cs.primary, c, c + Offset((cos(rad) * r).toFloat(), (sin(rad) * r).toFloat()), 10f, StrokeCap.Round)
                 drawCircle(Color.White, 10f, c)
             }
-            Text("Base ${f0(joints.base)}°", fontSize = 11.sp, color = cs.onSurfaceVariant,
+            Text("Base ${f0(joints.base)}°", fontSize = 13.sp, color = cs.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(4.dp))
         }
     }
@@ -136,5 +136,5 @@ private fun DrawScope.drawArm(m: SideMap, j: Joints, color: Color, w: Float) {
     drawLine(color, pC, pE, w, StrokeCap.Round)            // C-D-E
     drawLine(color, pE, pF, w, StrokeCap.Round)            // EF (gripper)
     for (p in listOf(pA, pB, pC, pD, pE)) drawCircle(Color.White, w * 0.45f, p)
-    drawCircle(Color(0xFFFFAB40), w * 0.8f, pF)
+    drawCircle(Q.Lime, w * 0.8f, pF)
 }

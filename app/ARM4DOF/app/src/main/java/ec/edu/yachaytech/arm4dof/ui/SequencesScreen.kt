@@ -1,5 +1,7 @@
 package ec.edu.yachaytech.arm4dof.ui
 
+import ec.edu.yachaytech.arm4dof.Features
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,101 +54,107 @@ fun SequencesScreen(vm: ArmViewModel) {
     val link by vm.link.collectAsStateWithLifecycle()
     val rec by vm.recording.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
+    val finished by vm.finished.collectAsStateWithLifecycle()
     val user by vm.userSequences.collectAsStateWithLifecycle()
     var loops by rememberSaveable { mutableIntStateOf(1) }
     var askName by remember { mutableStateOf(false) }
     val connected = link != null
 
     if (askName) {
-        var name by remember { mutableStateOf("Secuencia ${user.size + 1}") }
+        var name by remember { mutableStateOf("Sequence ${user.size + 1}") }
         AlertDialog(
             onDismissRequest = { askName = false },
-            title = { Text("Guardar secuencia") },
+            title = { Text("Save sequence") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) vm.finishRecording(name.trim())
                     askName = false
-                }) { Text("Guardar") }
+                }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { askName = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text("Cancel") } },
         )
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
-            SectionCard("Grabar movimiento") {
+            val p = playing
+            val done = finished
+            when {
+                p != null -> AvatarTip(Pose.BUSCAR, "Running \"${p.name}\" (${p.index + 1}/${p.total}).")
+                done != null -> AvatarTip(Pose.CELEBRAR, "I finished \"$done\"!")
+                else -> AvatarTip(Pose.IDEA, "Pick a routine or record your own.")
+            }
+        }
+        item {
+            if (!Features.SECUENCIAS_GRABAR) UnavailableCard("Record motion") else SectionCard("Record motion") {
                 val r = rec
                 if (r == null) {
-                    Text("Mueve el brazo desde Control (o con el celular en Movimiento) y guarda cada pose " +
-                        "como un punto. Luego reprodúcelo.", fontSize = 14.sp)
+                    Text("Move the arm from Control (or with the phone in Move) and save each pose " +
+                        "as a point. Then play it back.", fontSize = 14.sp)
                     Button(onClick = vm::startRecording, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.FiberManualRecord, null, tint = Color.Red)
-                        Spacer(Modifier.width(6.dp)); Text("Nueva grabación")
+                        Icon(Icons.Filled.FiberManualRecord, null, tint = Q.Danger)
+                        Spacer(Modifier.width(6.dp)); Text("New recording")
                     }
                 } else {
-                    Text("Grabando: ${r.size} puntos", color = Color(0xFFFF5252))
+                    Text("Recording: ${r.size} points", color = Q.Danger)
                     r.forEachIndexed { i, w ->
-                        Text("${i + 1}. ${w.joints.label()}", fontFamily = Mono, fontSize = 12.sp)
+                        Text("${i + 1}. ${w.joints.label()}", fontFamily = Mono, fontSize = 14.sp)
                     }
                     Button(onClick = vm::addWaypoint, enabled = connected, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.AddLocationAlt, null); Spacer(Modifier.width(6.dp))
-                        Text("Guardar pose actual (${state.joints.label()})")
+                        Text("Save current pose (${state.joints.label()})")
                     }
                     Row {
-                        OutlinedButton(onClick = vm::cancelRecording, modifier = Modifier.weight(1f)) { Text("Descartar") }
+                        OutlinedButton(onClick = vm::cancelRecording, modifier = Modifier.weight(1f)) { Text("Discard") }
                         Spacer(Modifier.width(8.dp))
                         FilledTonalButton(onClick = { askName = true }, enabled = r.isNotEmpty(),
-                            modifier = Modifier.weight(1f)) { Text("Terminar") }
+                            modifier = Modifier.weight(1f)) { Text("Finish") }
                     }
                 }
             }
         }
         item {
-            SectionCard("Reproducción", trailing = {
+            SectionCard("Playback", trailing = {
                 if (playing != null) {
                     Button(onClick = vm::stopPlaying,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))) {
-                        Icon(Icons.Filled.Stop, null); Text("Detener")
+                        colors = ButtonDefaults.buttonColors(containerColor = Q.Danger)) {
+                        Icon(Icons.Filled.Stop, null); Text("Stop")
                     }
                 }
             }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Repeticiones")
-                    Slider(value = loops.toFloat(), onValueChange = { loops = it.toInt() },
-                        valueRange = 1f..10f, steps = 8, modifier = Modifier.weight(1f))
-                    Text("$loops×")
-                }
+                LabeledSlider("Repetitions", loops.toDouble(), 1.0, 10.0, unit = "×") { loops = it.roundToInt() }
             }
         }
-        item { SeqList("Predefinidas", BUILT_IN_SEQUENCES, playing, connected, loops, vm) }
-        item { SeqList("Mis secuencias", user, playing, connected, loops, vm) }
+        item { SeqList("Built-in", BUILT_IN_SEQUENCES, playing, connected, loops, vm) }
+        item { SeqList("My sequences", user, playing, connected, loops, vm) }
     }
 }
 
 @Composable
 private fun SeqList(title: String, list: List<Sequence>, playing: Playing?, connected: Boolean, loops: Int, vm: ArmViewModel) {
     SectionCard(title) {
-        if (list.isEmpty()) Text("Todavía no hay secuencias grabadas.", fontSize = 14.sp)
+        if (list.isEmpty()) Text("No recorded sequences yet.", fontSize = 14.sp)
         list.forEach { s ->
             val isPlaying = playing?.name == s.name
             ListItem(
                 leadingContent = {
                     Icon(if (isPlaying) Icons.Filled.PlayCircle else Icons.Filled.Route, null,
-                        tint = if (isPlaying) Color(0xFF69F0AE) else Color.Gray)
+                        tint = if (isPlaying) Q.Lime else Q.Muted)
                 },
                 headlineContent = { Text(s.name) },
                 supportingContent = {
-                    Text(if (isPlaying && playing != null) "Punto ${playing.index + 1} de ${playing.total}"
-                         else "${s.points.size} puntos")
+                    Text(if (isPlaying && playing != null) "Point ${playing.index + 1} of ${playing.total}"
+                         else listOf(s.description, "${s.points.size} points" + (s.speed?.let { " · speed $it %" } ?: ""))
+                             .filter { it.isNotEmpty() }.joinToString("\n"))
                 },
                 trailingContent = {
                     Row {
                         if (!s.builtIn) IconButton(onClick = { vm.deleteSequence(s) }, enabled = playing == null) {
-                            Icon(Icons.Filled.Delete, "Borrar")
+                            Icon(Icons.Filled.Delete, "Delete")
                         }
                         FilledTonalIconButton(onClick = { vm.play(s, loops) }, enabled = connected && playing == null) {
-                            Icon(Icons.Filled.PlayArrow, "Reproducir")
+                            Icon(Icons.Filled.PlayArrow, "Play")
                         }
                     }
                 },

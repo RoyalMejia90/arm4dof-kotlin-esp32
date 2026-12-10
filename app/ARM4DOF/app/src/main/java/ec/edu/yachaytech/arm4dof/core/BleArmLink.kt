@@ -49,7 +49,7 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                 connected.value = false
                 if (!ready.isCompleted) ready.completeExceptionally(
-                    IllegalStateException("No se pudo conectar (estado GATT $status). Intenta de nuevo."))
+                    IllegalStateException("Could not connect (GATT status $status). Try again."))
                 pendingWrite?.complete(-1)
                 pendingDesc?.complete(-1)
                 g.close()
@@ -60,7 +60,7 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             val svc = g.getService(ArmUuids.SERVICE)
             if (status != BluetoothGatt.GATT_SUCCESS || svc == null) {
-                ready.completeExceptionally(IllegalStateException("El dispositivo no tiene el servicio ARM4DOF"))
+                ready.completeExceptionally(IllegalStateException("The device does not have the ARM4DOF service"))
                 return
             }
             cmdChr = svc.getCharacteristic(ArmUuids.CMD)
@@ -68,7 +68,7 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
             stateChr = svc.getCharacteristic(ArmUuids.STATE)
             imuChr = svc.getCharacteristic(ArmUuids.IMU)
             if (cmdChr == null || estopChr == null || stateChr == null) {
-                ready.completeExceptionally(IllegalStateException("Faltan características en el servicio ARM4DOF"))
+                ready.completeExceptionally(IllegalStateException("Some characteristics are missing in the ARM4DOF service"))
             } else {
                 ready.complete(Unit)
             }
@@ -125,8 +125,8 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
     }
 
     private suspend fun write(c: BluetoothGattCharacteristic?, data: ByteArray, noResponse: Boolean) {
-        val g = gatt ?: throw IllegalStateException("No conectado")
-        val chr = c ?: throw IllegalStateException("Característica no disponible")
+        val g = gatt ?: throw IllegalStateException("Not connected")
+        val chr = c ?: throw IllegalStateException("Characteristic not available")
         opMutex.withLock {
             val p = CompletableDeferred<Int>()
             pendingWrite = p
@@ -143,7 +143,7 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
             }
             if (started) withTimeoutOrNull(1000) { p.await() }
             pendingWrite = null
-            if (!started) throw IllegalStateException("BLE ocupado, no se envió el comando")
+            if (!started) throw IllegalStateException("BLE busy, the command was not sent")
         }
     }
 
@@ -167,7 +167,7 @@ class BleArmLink private constructor(private val device: BluetoothDevice) : ArmL
             } catch (e: Exception) {
                 link.disconnect()
                 throw if (e is kotlinx.coroutines.TimeoutCancellationException)
-                    IllegalStateException("Tiempo de conexión agotado") else e
+                    IllegalStateException("Connection timed out") else e
             }
             link.gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             link.stateChr?.let { link.enableNotify(it) }

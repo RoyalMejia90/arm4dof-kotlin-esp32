@@ -101,7 +101,7 @@ class Mat4(val m: Array<DoubleArray>) {
 /** Cadena world -> A -> D -> C -> E -> F. W[0]=A, W[1]=D, W[2]=C, W[3]=E, W[4]=F (punta). */
 class KinChain(val t: List<Mat4>, val w: List<Mat4>, val thetaAB: Double, val thetaAD: Double) {
     companion object {
-        val NAMES = listOf("A (pivote)", "D (codo)", "C", "E", "F (punta)")
+        val NAMES = listOf("A (pivot)", "D (elbow)", "C", "E", "F (tip)")
         val T_NAMES = listOf(
             "T0 = Rz(base)·Trans(A)",
             "T1 = Rot(φD)·Trans(AD)",

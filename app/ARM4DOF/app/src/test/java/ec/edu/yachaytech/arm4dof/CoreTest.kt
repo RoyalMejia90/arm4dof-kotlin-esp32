@@ -86,3 +86,23 @@ class CoreTest {
         assertEquals(Kin.BASE_MAX, v[2], 1e-9); assertEquals(Kin.GRIP_OPEN, v[3], 1e-9)
     }
 }
+
+class PickPlaceTest {
+    @Test fun allPointsReachableAndSafe() {
+        val pk = ec.edu.yachaytech.arm4dof.core.PickPlace
+        // puntos objetivo de la trayectoria: deben ser alcanzables (error < 8 mm)
+        val targets = mutableListOf(KinPoint(pk.REACH_X, pk.SAFE_Z), KinPoint(pk.REACH_X, pk.PICK_Z))
+        for (i in 0..24) {
+            val s = i / 24.0; val bump = Math.sin(Math.PI * s)
+            targets += KinPoint(pk.REACH_X - pk.INWARD * bump, pk.SAFE_Z + pk.ARC_UP * bump)
+        }
+        for (t in targets) {
+            val r = ik(t, tolMm = 0.5)
+            println("IK $t -> hombro %.1f codo %.1f err %.1f ok=${r.ok}".format(r.shoulder, r.elbow, r.errorMm))
+            assertTrue("no alcanzable: $t", r.ok)
+        }
+        val seq = pk.build()
+        println("Puntos de la secuencia: ${seq.size}")
+        for (w in seq) assertEquals(w.joints, w.joints.clamped())
+    }
+}

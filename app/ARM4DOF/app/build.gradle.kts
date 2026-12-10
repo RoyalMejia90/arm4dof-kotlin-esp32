@@ -14,6 +14,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        // OpenCV trae librerías nativas: solo las ABI de celulares reales (reduce el APK)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -48,6 +50,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Visión: detección de la hoja A4 y del objeto (offline, en el celular)
+    implementation("org.opencv:opencv:4.10.0")
 
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,5 +1,7 @@
 package ec.edu.yachaytech.arm4dof.ui
 
+import androidx.compose.material.icons.filled.PlayArrow
+import ec.edu.yachaytech.arm4dof.core.BUILT_IN_SEQUENCES
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
@@ -53,6 +55,7 @@ private fun blePermissions(): Array<String> =
 fun ConnectScreen(vm: ArmViewModel, onConnected: () -> Unit) {
     val ctx = LocalContext.current
     val link by vm.link.collectAsStateWithLifecycle()
+    val armState by vm.state.collectAsStateWithLifecycle()
     val results by vm.scanResults.collectAsStateWithLifecycle()
     val scanning by vm.scanning.collectAsStateWithLifecycle()
     val connecting by vm.connecting.collectAsStateWithLifecycle()
@@ -80,45 +83,70 @@ fun ConnectScreen(vm: ArmViewModel, onConnected: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
         val l = link
+        item {
+            AvatarTip(
+                if (l == null) Pose.SALUDO else Pose.CARA,
+                when {
+                    l == null -> "Hi! Connect the arm over Bluetooth or try the demo mode."
+                    l.isDemo -> "I'm in demo mode. Try the controls, nothing can break."
+                    else -> "Ready! I'm connected to ${l.name}."
+                },
+            )
+        }
         if (l != null) item {
-            SectionCard("Conectado a ${l.name}", trailing = {
+            SectionCard("Connected to ${l.name}", trailing = {
                 TextButton(onClick = vm::detach) {
-                    Icon(Icons.Filled.LinkOff, null); Spacer(Modifier.width(4.dp)); Text("Desconectar")
+                    Icon(Icons.Filled.LinkOff, null); Spacer(Modifier.width(4.dp)); Text("Disconnect")
                 }
             }) {
                 Text(
-                    if (l.isDemo) "Modo demo: el simulador imita el firmware (movimiento suave, IK, paro de " +
-                        "emergencia). Nada se envía por Bluetooth."
-                    else "Al desconectar, el brazo mantiene su posición (hold).",
+                    if (l.isDemo) "Demo mode: the simulator copies the firmware (smooth motion, IK, emergency " +
+                        "stop). Nothing is sent over Bluetooth."
+                    else "When you disconnect, the arm holds its position.",
                     fontSize = 14.sp,
                 )
             }
         }
+        if (l != null) item {
+            SectionCard(if (l.isDemo) "Demo: live 3D view" else "Live 3D view") {
+                LiveArm3D(armState.joints, 260.dp)
+                val busy by vm.playing.collectAsStateWithLifecycle()
+                FilledTonalButton(
+                    onClick = { val p = busy; if (p == null) vm.play(BUILT_IN_SEQUENCES.first(), 1) else vm.stopPlaying() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(if (busy == null) Icons.Filled.PlayArrow else Icons.Filled.Stop, null); Spacer(Modifier.width(6.dp))
+                    Text(if (busy == null) "Show a pick-and-place motion" else "Stop motion")
+                }
+                Text("Two fingers to rotate or zoom. Move the arm in Control or play a routine to see the gripper move.",
+                    fontSize = 14.sp, color = Q.Muted)
+            }
+        }
         item {
-            SectionCard("Brazo real (BLE \"${ArmUuids.DEVICE_NAME}\")", trailing = {
+            SectionCard("Real arm (BLE \"${ArmUuids.DEVICE_NAME}\")", trailing = {
                 if (scanning) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }) {
                 Button(onClick = { if (scanning) vm.stopScan() else scan() }, modifier = Modifier.fillMaxWidth()) {
                     Icon(if (scanning) Icons.Filled.Stop else Icons.Filled.BluetoothSearching, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (scanning) "Detener búsqueda" else "Buscar ARM4DOF")
+                    Text(if (scanning) "Stop scanning" else "Scan for ARM4DOF")
                 }
                 if (results.isEmpty() && !scanning) {
-                    Text("El ESP32 debe estar encendido y mostrar \"advertising as ARM4DOF\" en el monitor. " +
-                        "Si ya está conectado desde nRF Connect, desconéctalo allí primero.", fontSize = 13.sp)
+                    Text("The ESP32 must be on and show \"advertising as ARM4DOF\" in the monitor. " +
+                        "If it is connected in nRF Connect, disconnect it there first.", fontSize = 15.sp)
                 }
                 results.forEach { d ->
                     ListItem(
                         leadingContent = {
                             Icon(Icons.Filled.PrecisionManufacturing, null,
-                                tint = if (d.isArm) Color(0xFF69F0AE) else Color.Gray)
+                                tint = if (d.isArm) Q.Lime else Q.Muted)
                         },
                         headlineContent = { Text(d.name) },
                         supportingContent = { Text("${d.address} · ${d.rssi} dBm" + if (d.isArm) " · ARM4DOF" else "") },
                         trailingContent = {
                             if (connecting == d.address) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             else FilledTonalButton(onClick = { vm.connect(d, onConnected) }, enabled = connecting == null) {
-                                Text("Conectar")
+                                Text("Connect")
                             }
                         },
                     )
@@ -126,24 +154,24 @@ fun ConnectScreen(vm: ArmViewModel, onConnected: () -> Unit) {
             }
         }
         item {
-            SectionCard("Sin brazo: modo demo") {
-                Text("Prueba toda la interfaz sin el ESP32. Usa la misma cinemática y los mismos límites que el firmware.",
+            SectionCard("No arm: demo mode") {
+                Text("Try the whole interface without the ESP32. It uses the same kinematics and limits as the firmware.",
                     fontSize = 14.sp)
                 OutlinedButton(onClick = { vm.startDemo(onConnected) }, enabled = l?.isDemo != true,
                     modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Science, null); Spacer(Modifier.width(6.dp)); Text("Iniciar modo demo")
+                    Icon(Icons.Filled.Science, null); Spacer(Modifier.width(6.dp)); Text("Start demo mode")
                 }
             }
         }
         item {
-            SectionCard("Seguridad") {
+            SectionCard("Safety") {
                 Text(
-                    "• El botón STOP rojo está en todas las pantallas (ESTOP = 01).\n" +
-                        "• Tras un paro, pulsa REARMAR (ESTOP = 00).\n" +
-                        "• La app recorta todos los ángulos a los rangos calibrados: base 47–137°, " +
-                        "hombro 40–120°, codo 35–140°, gripper 88–106°.\n" +
-                        "• Enciende primero el USB del ESP32 y al final la fuente de los servos.",
-                    fontSize = 13.sp,
+                    "• The red STOP button is on every screen (ESTOP = 01).\n" +
+                        "• After a stop, press RE-ARM (ESTOP = 00).\n" +
+                        "• The app limits every angle to the calibrated ranges: base 47–137°, " +
+                        "shoulder 40–120°, elbow 35–140°, gripper 88–106°.\n" +
+                        "• Power the ESP32 USB first and the servo supply last.",
+                    fontSize = 15.sp,
                 )
             }
         }

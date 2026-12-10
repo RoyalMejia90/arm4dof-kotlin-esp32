@@ -1,5 +1,21 @@
 package ec.edu.yachaytech.arm4dof.ui
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import ec.edu.yachaytech.arm4dof.Features
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -54,9 +70,11 @@ import kotlinx.coroutines.delay
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-/** Filtro complementario con acelerómetro + giroscopio del celular. */
-private class PhoneTilt : SensorEventListener {
+/** Complementary filter (alpha = 0.96) with the phone accelerometer + gyroscope. */
+internal class PhoneTilt : SensorEventListener {
     @Volatile var pitch = 0.0
+    /** Pitch from the gyroscope alone (no accelerometer correction): shows why fusion is needed. */
+    @Volatile var gyroPitch = 0.0
     @Volatile var roll = 0.0
     @Volatile var gz = 0.0
     private var ax = 0.0; private var ay = 0.0; private var az = 9.8
@@ -75,6 +93,7 @@ private class PhoneTilt : SensorEventListener {
                 pitch = k * (pitch + Math.toDegrees(e.values[1].toDouble()) * dt) + (1 - k) * accPitch
                 roll = k * (roll + Math.toDegrees(e.values[0].toDouble()) * dt) + (1 - k) * accRoll
                 gz = e.values[2].toDouble()
+                gyroPitch += Math.toDegrees(e.values[1].toDouble()) * dt
             }
         }
     }
@@ -144,26 +163,23 @@ fun MotionScreen(vm: ArmViewModel) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
+        if (Features.MOVIMIENTO_CELULAR) item { MotionTutorial() }
         item {
-            SectionCard("Control con el celular", trailing = {
+            if (!Features.MOVIMIENTO_CELULAR) UnavailableCard("Phone control") else SectionCard("Phone control", trailing = {
                 Switch(checked = sensorsOn, onCheckedChange = { sensorsOn = it })
             }) {
-                Text("Mantén presionado el botón grande para mover el brazo:\n" +
-                    "• Inclinar izquierda/derecha → base\n" +
-                    "• Inclinar adelante/atrás → hombro\n" +
-                    "• Girar sobre la pantalla → codo\n" +
-                    "Al soltar, el brazo se queda quieto.", fontSize = 14.sp)
-                TiltRow("Celular", pitch - if (active) pitch0 else 0.0, roll - if (active) roll0 else 0.0)
-                LabeledSlider("Sensib.", sens, 0.3, 2.0, unit = "×", decimals = 1) { sens = it }
+                Text("Turn on the switch, then hold the big button and move the phone as in the tutorial.", fontSize = 15.sp)
+                TiltRow("Phone", pitch - if (active) pitch0 else 0.0, roll - if (active) roll0 else 0.0)
+                LabeledSlider("Sensitivity", sens, 0.3, 2.0, unit = "×", decimals = 1) { sens = it }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(110.dp)
                         .background(
                             when {
-                                active -> Color(0xFF2E7D32)
-                                sensorsOn && connected -> Color(0xFF00695C)
-                                else -> Color(0xFF424242)
+                                active -> Q.Teal
+                                sensorsOn && connected -> Q.Purple
+                                else -> Q.Muted
                             },
                             RoundedCornerShape(16.dp),
                         )
@@ -183,39 +199,39 @@ fun MotionScreen(vm: ArmViewModel) {
                 ) {
                     Text(
                         when {
-                            !sensorsOn -> "Activa el interruptor"
-                            !connected -> "Conecta el brazo o el demo"
-                            active -> "MOVIENDO…\n${cmd?.label() ?: ""}"
-                            else -> "MANTENER PARA MOVER"
+                            !sensorsOn -> "Turn on the switch"
+                            !connected -> "Connect the arm or the demo"
+                            active -> "MOVING…\n${cmd?.label() ?: ""}"
+                            else -> "HOLD TO MOVE"
                         },
                         fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                     )
                 }
                 Row {
                     OutlinedButton(onClick = { vm.moveJoints(state.joints.copy(gripper = Kin.GRIP_OPEN)) },
-                        modifier = Modifier.weight(1f)) { Text("Abrir gripper") }
+                        modifier = Modifier.weight(1f)) { Text("Open gripper") }
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { vm.moveJoints(state.joints.copy(gripper = Kin.GRIP_CLOSED)) },
-                        modifier = Modifier.weight(1f)) { Text("Cerrar gripper") }
+                        modifier = Modifier.weight(1f)) { Text("Close gripper") }
                 }
             }
         }
         item {
-            SectionCard("MPU6050 del gripper", trailing = {
+            if (!Features.MOVIMIENTO_MPU6050) UnavailableCard("Gripper MPU6050") else SectionCard("Gripper MPU6050", trailing = {
                 Icon(if (imu.ok) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline, null,
-                    tint = if (imu.ok) Color(0xFF69F0AE) else Color.Gray)
+                    tint = if (imu.ok) Q.Lime else Q.Muted)
             }) {
-                if (!imu.ok) Text("Sin datos del IMU (sensor no conectado o \"MPU6050 not answering\").", fontSize = 13.sp)
+                if (!imu.ok) Text("No IMU data (sensor not connected or \"MPU6050 not answering\").", fontSize = 15.sp)
                 TiltRow("Gripper", imu.pitch, imu.roll)
                 Text("|a| = ${String.format(java.util.Locale.US, "%.2f", imu.amag)} g", fontFamily = Mono)
                 LinearProgressIndicator(
                     progress = { (imu.amag / 3.0).coerceIn(0.0, 1.0).toFloat() },
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (imu.amag - 1 > 1.5) Color.Red else androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    color = if (imu.amag - 1 > 1.5) Q.Danger else androidx.compose.material3.MaterialTheme.colorScheme.primary,
                 )
-                Text("Protección: paro si |a| − 1 g > 1.5 g en 2 muestras.", fontSize = 12.sp)
-                if (imu.shock) Text("⚠ GOLPE DETECTADO: el brazo se detuvo. Revisa y pulsa REARMAR.",
-                    color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
+                Text("Protection: stop if |a| − 1 g > 1.5 g in 2 samples.", fontSize = 14.sp)
+                if (imu.shock) Text("⚠ IMPACT DETECTED: the arm stopped. Check it and press RE-ARM.",
+                    color = Q.Danger, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -234,8 +250,97 @@ private fun TiltRow(who: String, pitch: Double, roll: Double) {
 @Composable
 private fun TiltBar(label: String, deg: Double, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("$label ${f1(deg)}°", fontFamily = Mono, fontSize = 12.sp)
+        Text("$label ${f1(deg)}°", fontFamily = Mono, fontSize = 14.sp)
         LinearProgressIndicator(progress = { ((deg + 90) / 180).coerceIn(0.0, 1.0).toFloat() },
             modifier = Modifier.fillMaxWidth())
+    }
+}
+
+// ---------------- Animated tutorial ----------------
+
+private class TutStep(val title: String, val text: String)
+
+private val TUT = listOf(
+    TutStep("1 · Hold the button", "Press and hold HOLD TO MOVE. The arm only moves while you hold it."),
+    TutStep("2 · Tilt left / right", "Tilt the phone to the sides: the base turns left or right."),
+    TutStep("3 · Tilt forward / back", "Tilt the top of the phone away or toward you: the shoulder moves the arm forward or back."),
+    TutStep("4 · Turn it flat", "Keep the phone flat and turn it like a steering wheel on the table: the elbow raises or lowers the gripper."),
+    TutStep("5 · Gripper", "Use Open / Close gripper. Let go of the button and the arm stays where it is."),
+)
+
+/** Shows the phone movement and the arm movement side by side, step by step. */
+@Composable
+fun MotionTutorial() {
+    var step by remember { mutableIntStateOf(0) }
+    var auto by remember { mutableStateOf(true) }
+    val t = rememberInfiniteTransition(label = "tut")
+    val w by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "w")
+    LaunchedEffect(auto, step) {
+        if (!auto) return@LaunchedEffect
+        delay(4500); step = (step + 1) % TUT.size
+    }
+    val home = Joints.HOME
+    val held = step > 0
+    val joints = when (step) {
+        1 -> home.copy(base = home.base + 30 * w)
+        2 -> home.copy(shoulder = home.shoulder + 22 * w)
+        3 -> home.copy(elbow = home.elbow + 25 * w)
+        4 -> home.copy(gripper = if (w > 0) Kin.GRIP_CLOSED else Kin.GRIP_OPEN)
+        else -> home
+    }
+    SectionCard("How it works (tutorial)") {
+        val s = TUT[step]
+        Text(s.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Q.Lime)
+        Text(s.text, fontSize = 15.sp, modifier = Modifier.height(64.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PhoneDrawing(step, w, held, Modifier.weight(1f).height(210.dp))
+            Box(Modifier.weight(1.3f)) { LiveArm3D(joints, 210.dp, smoothMs = 0, initialYaw = -50f) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { auto = false; step = (step + TUT.size - 1) % TUT.size }) { Text("Back") }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+                TUT.indices.forEach { i ->
+                    Box(Modifier.padding(3.dp).size(if (i == step) 12.dp else 8.dp)
+                        .background(if (i == step) Q.Teal else Q.Muted, CircleShape))
+                }
+            }
+            OutlinedButton(onClick = { auto = false; step = (step + 1) % TUT.size }) { Text("Next") }
+        }
+    }
+}
+
+@Composable
+private fun PhoneDrawing(step: Int, w: Float, held: Boolean, modifier: Modifier) {
+    Canvas(modifier.background(Q.SurfaceHigh, RoundedCornerShape(10.dp))) {
+        val c = Offset(size.width / 2, size.height / 2)
+        val pw = size.width * 0.42f; val ph = pw * 1.9f
+        // step 1: roll (rotate on screen) · step 2: pitch (looks shorter) · step 3: flat turn (seen from above)
+        val angle = when (step) { 1 -> 25f * w; 3 -> 35f * w; else -> 0f }
+        val squash = if (step == 2) 1f - 0.35f * (w + 1f) / 2f else 1f
+        rotate(angle, c) {
+            val tl = Offset(c.x - pw / 2, c.y - ph * squash / 2)
+            drawRoundRect(Q.Purple, tl, Size(pw, ph * squash), CornerRadius(18f))
+            drawRoundRect(Q.PurpleLight, tl, Size(pw, ph * squash), CornerRadius(18f), style = Stroke(3f))
+            drawRoundRect(Q.Ink, tl + Offset(6f, 10f), Size(pw - 12f, ph * squash - 20f), CornerRadius(10f))
+            // the big button on the screen
+            val bc = Offset(c.x, c.y + ph * squash * 0.22f)
+            drawCircle(if (held) Q.Lime else Q.Teal.copy(alpha = 0.5f), pw * 0.22f, bc)
+            if (step == 0) drawCircle(Q.Lime, pw * 0.3f * (0.8f + 0.2f * w), bc, style = Stroke(4f))
+            if (step == 4) {
+                drawCircle(Q.Teal, pw * 0.12f, Offset(c.x - pw * 0.2f, c.y - ph * squash * 0.15f))
+                drawCircle(Q.Danger, pw * 0.12f, Offset(c.x + pw * 0.2f, c.y - ph * squash * 0.15f))
+            }
+        }
+        // arrows that show the motion
+        val a = Q.Lime
+        when (step) {
+            1 -> { drawArc(a, 200f, 140f, false, c - Offset(ph * 0.6f, ph * 0.6f), Size(ph * 1.2f, ph * 1.2f), style = Stroke(4f)) }
+            2 -> { drawLine(a, Offset(size.width - 18f, c.y - 50f), Offset(size.width - 18f, c.y + 50f), 4f)
+                drawLine(a, Offset(size.width - 18f, c.y - 50f), Offset(size.width - 28f, c.y - 36f), 4f)
+                drawLine(a, Offset(size.width - 18f, c.y + 50f), Offset(size.width - 28f, c.y + 36f), 4f) }
+            3 -> { drawArc(a, -60f, 120f, false, c - Offset(ph * 0.55f, ph * 0.55f), Size(ph * 1.1f, ph * 1.1f), style = Stroke(4f))
+                drawArc(a, 120f, 120f, false, c - Offset(ph * 0.55f, ph * 0.55f), Size(ph * 1.1f, ph * 1.1f), style = Stroke(4f)) }
+            else -> {}
+        }
     }
 }

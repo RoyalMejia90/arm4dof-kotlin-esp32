@@ -58,6 +58,10 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
     private val _playing = MutableStateFlow<Playing?>(null)
     val playing: StateFlow<Playing?> = _playing
 
+    /** Nombre de la última secuencia que terminó completa (para que el avatar celebre); null al empezar otra. */
+    private val _finished = MutableStateFlow<String?>(null)
+    val finished: StateFlow<String?> = _finished
+
     private val _scanResults = MutableStateFlow<List<FoundDevice>>(emptyList())
     val scanResults: StateFlow<List<FoundDevice>> = _scanResults
 
@@ -95,22 +99,22 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
             val hasSvc = rec?.serviceUuids?.contains(ParcelUuid(ArmUuids.SERVICE)) == true
             val isArm = hasSvc || name == ArmUuids.DEVICE_NAME
             if (name.isEmpty() && !isArm) return
-            val f = FoundDevice(result.device, name.ifEmpty { "Desconocido" }, result.device.address, result.rssi, isArm)
+            val f = FoundDevice(result.device, name.ifEmpty { "Unknown" }, result.device.address, result.rssi, isArm)
             _scanResults.value = (_scanResults.value.filter { it.address != f.address } + f)
                 .sortedWith(compareByDescending<FoundDevice> { it.isArm }.thenByDescending { it.rssi })
         }
 
         override fun onScanFailed(errorCode: Int) {
             _scanning.value = false
-            msg("Falló la búsqueda BLE (código $errorCode)")
+            msg("BLE scan failed (code $errorCode)")
         }
     }
 
     fun startScan() {
         val a = adapter
-        if (a == null) { msg("Este celular no tiene Bluetooth"); return }
-        if (!a.isEnabled) { msg("Activa el Bluetooth"); return }
-        val scanner = a.bluetoothLeScanner ?: run { msg("Escáner BLE no disponible"); return }
+        if (a == null) { msg("This phone has no Bluetooth"); return }
+        if (!a.isEnabled) { msg("Turn on Bluetooth"); return }
+        val scanner = a.bluetoothLeScanner ?: run { msg("BLE scanner not available"); return }
         _scanResults.value = emptyList()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         try {
@@ -121,7 +125,7 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
                 stopScan()
             }
         } catch (e: SecurityException) {
-            msg("Falta el permiso de Bluetooth")
+            msg("Bluetooth permission is missing")
         }
     }
 
@@ -140,7 +144,7 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
                 attach(l)
                 onDone()
             } catch (e: Exception) {
-                msg("Error al conectar: ${e.message}")
+                msg("Connection error: ${e.message}")
             } finally {
                 _connecting.value = null
             }
@@ -163,7 +167,7 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
                 l.connected.collect { c ->
                     if (wasConnected && !c && _link.value === l) {
                         cleanup()
-                        msg("Conexión perdida. El brazo mantiene su posición.")
+                        msg("Connection lost. The arm keeps its position.")
                     }
                     wasConnected = wasConnected || c
                 }
@@ -187,8 +191,8 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun send(block: suspend (ArmLink) -> Unit) {
         val l = _link.value
-        if (l == null) { msg("No conectado"); return }
-        try { block(l) } catch (e: Exception) { msg("Error BLE: ${e.message}") }
+        if (l == null) { msg("Not connected"); return }
+        try { block(l) } catch (e: Exception) { msg("BLE error: ${e.message}") }
     }
 
     private fun msg(s: String) { _messages.tryEmit(s) }
@@ -217,7 +221,7 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value.joints
         val r = ik(KinPoint(x, z), s.elbow, s.shoulder)
         if (!r.ok) {
-            msg("Objetivo fuera de alcance (error %.1f mm > 8 mm)".format(r.errorMm))
+            msg("Target out of reach (error %.1f mm > 8 mm)".format(r.errorMm))
             return r
         }
         viewModelScope.launch { send { it.writeCmd(ArmProtocol.xz(x, z, base, gripper)) } }
@@ -247,17 +251,27 @@ class ArmViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(s: Sequence, loops: Int) {
         if (_link.value == null || _playing.value != null) return
-        if (_state.value.estop) { msg("Paro de emergencia activo: rearma primero"); return }
+        if (_state.value.estop) { msg("Emergency stop is active: re-arm first"); return }
+        _finished.value = null
         playJob = viewModelScope.launch {
             try {
+                s.speed?.let { sp ->
+                    _speed.value = sp
+                    send { it.writeCmd(ArmProtocol.speed(sp)) }
+                }
                 repeat(loops) {
                     s.points.forEachIndexed { i, wp ->
                         _playing.value = Playing(s.name, i, s.points.size)
                         send { it.writeCmd(ArmProtocol.joints(wp.joints)) }
-                        waitArrived(wp.joints)
-                        delay(wp.dwellMs)
+                        if (wp.via) {
+                            delay(wp.dwellMs)          // punto de paso: no se detiene, trayectoria continua
+                        } else {
+                            waitArrived(wp.joints)
+                            delay(wp.dwellMs)
+                        }
                     }
                 }
+                if (!_state.value.estop) _finished.value = s.name
             } finally {
                 _playing.value = null
             }

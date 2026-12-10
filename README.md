@@ -33,8 +33,8 @@ arm4dof/
 │   ├── BOM.csv                   bill of materials with prices in USD
 │   ├── wiring.png                wiring diagram (generated with wiring_gen.py)
 │   ├── data/                     CSV files from the measurements (grid, repeatability, drift, torque)
-│   ├── manual/                   Vision tab user manual (Spanish, PDF)
-│   ├── presentation/             talk guide for the final defense (Spanish, PDF)
+│   ├── manual/                   Vision tab user manual (English PDF, plus a Spanish copy)
+│   ├── presentation/             talk guide for the final defense (Spanish PDF)
 │   └── report.pdf                final report
 ├── LICENSE                       licenses (see the Licenses section)
 └── README.md
